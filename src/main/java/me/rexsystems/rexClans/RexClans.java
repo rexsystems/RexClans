@@ -50,7 +50,7 @@ import java.util.logging.Level;
 public final class RexClans extends JavaPlugin {
 
     /** Register the plugin on bstats.org and put its id here. 0 keeps metrics off. */
-    private static final int BSTATS_PLUGIN_ID = 0;
+    private static final int BSTATS_PLUGIN_ID = 36150;
 
     private volatile Settings settings;
     private Messages messages;
