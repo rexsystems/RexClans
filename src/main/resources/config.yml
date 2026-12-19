@@ -1,0 +1,838 @@
+# RexClans by RexSystems
+# Text uses MiniMessage (https://docs.advntr.dev/minimessage/format.html). Legacy &a and &#ff8800 codes work too.
+# Set any message to "" to turn it off.
+config-version: 1
+
+prefix: "<dark_gray>[<gradient:#ffb347:#ff6a3d>Clans</gradient><dark_gray>]</dark_gray> <gray>"
+date-format: "yyyy-MM-dd"
+date-time-format: "MM-dd HH:mm"
+
+storage:
+  # sqlite (a file in the plugin folder, nothing to set up) or mysql (also works with MariaDB).
+  # Use one database per server: RexClans keeps clans in memory and does not sync between servers.
+  type: sqlite
+  table-prefix: "rexclans_"
+  # Changed clans are written in the background this often. Everything is also saved on shutdown.
+  save-interval-seconds: 30
+  mysql:
+    host: localhost
+    port: 3306
+    database: minecraft
+    user: root
+    password: ""
+    ssl: false
+    # Extra JDBC parameters, for example "serverTimezone=UTC"
+    parameters: ""
+
+clan:
+  # Vault money. 0 = free. Players with rexclans.bypass.cost pay nothing.
+  create-cost: 0
+  rename-cost: 0
+  tag-change-cost: 0
+  name:
+    min-length: 3
+    max-length: 16
+    allowed-characters: "[A-Za-z0-9_]+"
+  tag:
+    # Length is counted without colors. Colors need the permission rexclans.tag.color.
+    min-length: 2
+    max-length: 5
+    allowed-characters: "[A-Za-z0-9]+"
+  # Names and tags that contain any of these words are refused.
+  banned-words: [admin, staff, owner, mod, helper, server]
+  description-max-length: 64
+  motd-max-length: 120
+  # How new clans let people in: invite, request or open. Leaders change it with /clan mode.
+  default-join-mode: invite
+  invite-expire-seconds: 120
+  request-expire-seconds: 600
+  # After leaving or being kicked, a player waits this long before joining or creating a clan.
+  # Stops clan hopping in the middle of a war. 0 = off.
+  rejoin-cooldown-seconds: 300
+  # Time to type the confirm command for disband, leave and transfer.
+  confirm-seconds: 30
+  # How %rexclans_tag_brackets% and chat show the tag.
+  tag-format: "<dark_gray>[</dark_gray>{tag}<dark_gray>]</dark_gray>"
+  # Color for tags without their own colors.
+  tag-default-color: "<gold>"
+  broadcast-create: true
+  broadcast-disband: true
+  # On disband the leader gets the bank money back and the chest items in their inventory.
+  # When an admin disbands, both are written to plugins/RexClans/recovered/.
+  disband-refund-bank: true
+
+# Clan roles, lowest weight = lowest rank. The leader is always on top and can do everything.
+# Permissions: invite, kick, promote, demote, deposit, withdraw, chest, home, sethome,
+# relations, war, upgrade, settings (or * for all). Leaders can change these per clan in /clan perms.
+roles:
+  leader:
+    display: "<gold>Leader"
+  co-leader:
+    display: "<yellow>Co-Leader"
+    weight: 80
+    permissions: [invite, kick, promote, demote, deposit, withdraw, chest, home, sethome, relations, war, upgrade, settings]
+  officer:
+    display: "<aqua>Officer"
+    weight: 50
+    permissions: [invite, kick, promote, demote, deposit, chest, home, sethome, war]
+  member:
+    display: "<green>Member"
+    weight: 10
+    permissions: [deposit, chest, home]
+  recruit:
+    display: "<gray>Recruit"
+    weight: 1
+    permissions: [deposit, home]
+# Role for new members.
+default-role: recruit
+
+levels:
+  # Total XP needed for each level. The first entry is level 1 and must be 0.
+  # Remove this list to use the curve below instead.
+  required-xp: [0, 1000, 2500, 5000, 9000, 15000, 24000, 36000, 52000, 75000, 105000, 145000, 200000, 275000, 375000]
+  curve:
+    max-level: 15
+    base: 1000
+    growth: 1.4
+  # Tell the whole server when a clan levels up.
+  announce: true
+  # Console commands when a clan reaches a level for the first time.
+  # Lines run once per online member with {player}. Lines starting with [once] run a single time.
+  # {clan}, {tag} and {level} work in every line.
+  # RexTags example: "tags give {player} veteran"
+  rewards:
+    "5":
+      - "[once] broadcast {clan} reached clan level 5!"
+    "10":
+      - "give {player} diamond 5"
+
+xp:
+  # XP the killer's clan gets for a player kill (not clan mates or allies).
+  player-kill: 25
+  # Extra XP when the victim's clan is an enemy.
+  enemy-kill-bonus: 15
+  # Extra XP for a kill during a war against that clan.
+  war-kill-bonus: 25
+  # The same killer gets XP for the same victim only once in this many minutes. Stops kill farming.
+  kill-cooldown-minutes: 10
+  # true = killing players without a clan gives no XP.
+  ignore-clanless-victims: false
+  # XP for every online member, given every few minutes.
+  playtime:
+    amount: 5
+    every-minutes: 10
+  # XP for winning a war.
+  war-win: 500
+  # XP for killing a mob. 0 = off (mob farms would make this the main source).
+  mob-kill: 0
+  # Other plugins can give XP with: clanadmin xp giveplayer <player> <amount>
+  # RexKoth example reward command: "clanadmin xp giveplayer {player} 500"
+
+# Upgrades are bought with clan bank money by members with the upgrade permission.
+# The first tier is what every clan starts with. level = clan level needed for that tier.
+upgrades:
+  members:
+    display: "<yellow>Member slots"
+    icon: PLAYER_HEAD
+    description: "<gray>How many players the clan can hold."
+    tiers:
+      - {value: 8, cost: 0, level: 1}
+      - {value: 12, cost: 15000, level: 2}
+      - {value: 16, cost: 40000, level: 4}
+      - {value: 20, cost: 90000, level: 6}
+      - {value: 25, cost: 175000, level: 9}
+      - {value: 30, cost: 300000, level: 12}
+  homes:
+    display: "<aqua>Clan homes"
+    icon: RED_BED
+    description: "<gray>How many clan homes you can set."
+    tiers:
+      - {value: 1, cost: 0, level: 1}
+      - {value: 2, cost: 25000, level: 3}
+      - {value: 3, cost: 75000, level: 7}
+  chest:
+    display: "<gold>Clan chest"
+    icon: CHEST
+    description: "<gray>Rows in the shared clan chest."
+    tiers:
+      - {value: 1, cost: 0, level: 1}
+      - {value: 2, cost: 10000, level: 2}
+      - {value: 3, cost: 30000, level: 4}
+      - {value: 4, cost: 60000, level: 6}
+      - {value: 5, cost: 100000, level: 8}
+      - {value: 6, cost: 160000, level: 10}
+  allies:
+    display: "<green>Ally slots"
+    icon: TOTEM_OF_UNDYING
+    description: "<gray>How many clans you can ally with."
+    tiers:
+      - {value: 1, cost: 0, level: 1}
+      - {value: 2, cost: 20000, level: 3}
+      - {value: 3, cost: 60000, level: 6}
+  bank:
+    display: "<light_purple>Bank vault"
+    icon: GOLD_BLOCK
+    description: "<gray>The most money the clan bank can hold. 0 = no limit."
+    tiers:
+      - {value: 100000, cost: 0, level: 1}
+      - {value: 500000, cost: 25000, level: 3}
+      - {value: 2500000, cost: 100000, level: 6}
+      - {value: 0, cost: 400000, level: 10}
+  xp-boost:
+    display: "<red>XP boost"
+    icon: EXPERIENCE_BOTTLE
+    description: "<gray>Extra XP from kills and playtime."
+    tiers:
+      - {value: 0, cost: 0, level: 1}
+      - {value: 10, cost: 30000, level: 3}
+      - {value: 25, cost: 100000, level: 7}
+      - {value: 50, cost: 250000, level: 11}
+
+friendly-fire:
+  # Clans can turn friendly fire on for themselves with /clan ff.
+  allow-toggle: true
+  # Allies can't hurt each other unless both clans turn on ally friendly fire (/clan allyff).
+  protect-allies: true
+  # When one of these placeholders is "true" for both players, they can always fight.
+  # RexDuels: clan mates can still duel each other.
+  bypass-placeholders:
+    - "%rexduels_in_duel%"
+  # Worlds where clan mates and allies can always hurt each other (arenas, event worlds).
+  bypass-worlds: []
+
+relations:
+  ally-request-expire-seconds: 120
+
+chat:
+  # {role}, {tag}, {player}, {clan} and {message}
+  clan-format: "<dark_aqua>[Clan]</dark_aqua> {role} <white>{player}</white><dark_gray>:</dark_gray> <aqua>{message}"
+  ally-format: "<dark_green>[Ally]</dark_green> {tag} <white>{player}</white><dark_gray>:</dark_gray> <green>{message}"
+  spy-format: "<dark_gray>[Spy {channel}] <gray>{clan} {player}: {message}"
+  # Start a chat message with this to send it to your clan ("@hi"). "" = off.
+  clan-prefix: "@"
+  # And this for clan + allies ("@@hi"). "" = off.
+  ally-prefix: "@@"
+  # Write clan and ally chat to the console log (handy for moderation).
+  log-to-console: true
+
+bank:
+  min-deposit: 1
+  compact-numbers: false
+  currency-format: "${amount}"
+
+home:
+  warmup-seconds: 3
+  cooldown-seconds: 30
+  cancel-on-move: true
+  cancel-on-damage: true
+  # Worlds where clan homes can't be set.
+  disabled-worlds: []
+
+chest:
+  enabled: true
+  title: "<dark_gray>Clan chest <gray>({clan})"
+
+war:
+  enabled: true
+  # kills = first clan to kill-target kills wins (or the leader when time runs out)
+  # timed = the clan with more kills when time runs out wins
+  mode: kills
+  kill-target: 25
+  duration-minutes: 20
+  # Time between accepting and the first kill that counts.
+  preparation-seconds: 60
+  # Each clan needs this many members online to start a war.
+  min-online-members: 2
+  # Highest wager from the clan bank. 0 = no limit. Both clans put in the same amount.
+  max-wager: 0
+  # Part of the prize pot that is taken away (a money sink). The winner gets the rest.
+  wager-tax-percent: 5
+  # Minutes before the same two clans can fight again.
+  cooldown-minutes: 60
+  request-expire-seconds: 120
+  # Console commands for every online member of the winning clan ({player}, [once] lines run once).
+  winner-commands: []
+  bossbar:
+    enabled: true
+    color: RED
+    preparing: "<yellow>War against <white>{enemy}</white> starts in <white>{time}"
+    active: "{tag} <white>{clan}</white> <red><bold>{score}</bold></red> <gray>-</gray> <red><bold>{enemy_score}</bold></red> <white>{enemy}</white> {enemy_tag} <dark_gray>|</dark_gray> <gray>{time}"
+
+leaderboard:
+  refresh-seconds: 60
+  # Score = level * level + kills * kills - deaths * deaths + war wins * war-wins
+  #         + bank / 1000 * bank-per-1000 + members * members
+  score:
+    level: 100
+    kills: 2
+    deaths: 1
+    war-wins: 50
+    bank-per-1000: 1
+    members: 5
+
+# Potion effects for online members of clans at or above a level.
+perks:
+  enabled: false
+  interval-seconds: 5
+  list:
+    haste:
+      level: 5
+      effect: haste
+      amplifier: 0
+      worlds: []
+    speed:
+      level: 10
+      effect: speed
+      amplifier: 0
+      worlds: []
+
+placeholders:
+  # What %rexclans_name%, %rexclans_tag% and friends show for players without a clan.
+  no-clan: ""
+  # %rel_rexclans_relation_color% for TAB and nametag plugins.
+  relation-colors:
+    self: "<green>"
+    member: "<green>"
+    ally: "<aqua>"
+    neutral: "<white>"
+    enemy: "<red>"
+    war: "<dark_red>"
+    none: "<white>"
+
+sounds:
+  create: {enabled: true, sound: ui.toast.challenge_complete, volume: 0.6, pitch: 1.2}
+  join: {enabled: true, sound: entity.player.levelup, volume: 0.6, pitch: 1.4}
+  invite: {enabled: true, sound: block.note_block.pling, volume: 0.8, pitch: 1.6}
+  bank: {enabled: true, sound: entity.experience_orb.pickup, volume: 0.6, pitch: 1.2}
+  upgrade: {enabled: true, sound: block.anvil.use, volume: 0.6, pitch: 1.3}
+  level-up: {enabled: true, sound: ui.toast.challenge_complete, volume: 0.8, pitch: 1.0}
+  teleport: {enabled: true, sound: entity.enderman.teleport, volume: 0.6, pitch: 1.0}
+  war-request: {enabled: true, sound: event.raid.horn, volume: 0.5, pitch: 1.0}
+  war-start: {enabled: true, sound: entity.ender_dragon.growl, volume: 0.5, pitch: 1.2}
+  war-win: {enabled: true, sound: ui.toast.challenge_complete, volume: 1.0, pitch: 1.0}
+
+menus:
+  # Item for empty slots. "none" leaves them empty.
+  filler: GRAY_STAINED_GLASS_PANE
+  titles:
+    main: "<dark_gray>Clan <gold>{clan}"
+    members: "<dark_gray>Members of {clan}"
+    member: "<dark_gray>Manage {player}"
+    upgrades: "<dark_gray>Clan upgrades"
+    homes: "<dark_gray>Clan homes"
+    relations: "<dark_gray>Allies and enemies"
+    top: "<dark_gray>Top clans <gray>({metric})"
+    settings: "<dark_gray>Clan settings"
+    permissions: "<dark_gray>Role permissions"
+    permissions-role: "<dark_gray>Permissions: {role}"
+    browser: "<dark_gray>Find a clan"
+  items:
+    main-info:
+      material: WHITE_BANNER
+      name: "{tag} <white><bold>{clan}"
+      lore:
+        - "<gray>{description}"
+        - ""
+        - "<gray>Your role: {role}"
+        - "<gray>Level <yellow>{level}</yellow> <dark_gray>({percent}%)"
+        - "{bar}"
+        - "<gray>Members: <white>{online}<gray>/<white>{members}<gray> online, max <white>{max_members}"
+        - "<gray>Bank: <green>{bank}"
+        - "<gray>Kills: <white>{kills} <dark_gray>| <gray>Deaths: <white>{deaths} <dark_gray>| <gray>KDR: <white>{kdr}"
+        - "<gray>Wars won: <white>{war_wins} <dark_gray>| <gray>Rank: <gold>#{rank}"
+    main-members:
+      material: PLAYER_HEAD
+      name: "<yellow>Members"
+      lore: ["<gray>{online} of {members} online", "", "<yellow>Click to see and manage members"]
+    main-bank:
+      material: GOLD_INGOT
+      name: "<gold>Clan bank"
+      lore: ["<gray>Balance: <green>{bank}", "", "<gray>/clan deposit <amount>", "<gray>/clan withdraw <amount>", "", "<yellow>Click for balance and history"]
+    main-upgrades:
+      material: ANVIL
+      name: "<light_purple>Upgrades"
+      lore: ["<gray>More members, homes, chest rows,", "<gray>ally slots, bank space and XP boost.", "", "<yellow>Click to open"]
+    main-homes:
+      material: RED_BED
+      name: "<aqua>Clan homes"
+      lore: ["<gray>{homes} of {max_homes} set", "", "<gray>/clan sethome [name]", "<yellow>Click to teleport"]
+    main-chest:
+      material: CHEST
+      name: "<gold>Clan chest"
+      lore: ["<gray>Shared storage for the clan.", "", "<yellow>Click to open"]
+    main-relations:
+      material: TOTEM_OF_UNDYING
+      name: "<green>Allies and enemies"
+      lore: ["<gray>Allies: <aqua>{allies}", "<gray>Enemies: <red>{enemies}", "", "<gray>/clan ally <clan>", "<gray>/clan enemy <clan>", "<yellow>Click to open"]
+    main-top:
+      material: GOLD_BLOCK
+      name: "<gold>Top clans"
+      lore: ["<gray>Your clan is ranked <gold>#{rank}", "", "<yellow>Click to see the leaderboards"]
+    main-war:
+      material: NETHERITE_SWORD
+      name: "<red>Clan war"
+      lore: ["<gray>Now: <white>{war}", "<gray>Won <green>{war_wins}</green>, lost <red>{war_losses}", "", "<gray>/clan war declare <clan> [wager]", "<yellow>Click for war status"]
+    main-settings:
+      material: COMPARATOR
+      name: "<white>Settings"
+      lore: ["<gray>Join mode: <white>{mode}", "<gray>Friendly fire, ally friendly fire", "", "<yellow>Click to open"]
+    main-permissions:
+      material: WRITABLE_BOOK
+      name: "<yellow>Role permissions"
+      lore: ["<gray>Choose what each role can do", "<gray>in your clan.", "", "<yellow>Click to open"]
+    main-leave:
+      material: OAK_DOOR
+      name: "<red>Leave clan"
+      lore: ["<gray>You will be asked to confirm."]
+    main-disband:
+      material: TNT
+      name: "<dark_red>Disband clan"
+      lore: ["<gray>Deletes the clan for everyone.", "<gray>You will be asked to confirm."]
+    back:
+      material: ARROW
+      name: "<gray>Back"
+      lore: []
+    previous-page:
+      material: ARROW
+      name: "<yellow>Previous page"
+      lore: []
+    next-page:
+      material: ARROW
+      name: "<yellow>Next page"
+      lore: []
+    member:
+      material: PLAYER_HEAD
+      name: "<white>{player}"
+      lore:
+        - "{role} {status}"
+        - ""
+        - "<gray>Kills: <white>{kills} <dark_gray>| <gray>Deaths: <white>{deaths} <dark_gray>| <gray>KDR: <white>{kdr}"
+        - "<gray>Deposited: <green>{deposited}"
+        - "<gray>Joined: <white>{joined}"
+        - "<gray>Last seen: <white>{last_seen}"
+        - "{manage}"
+    member-header:
+      material: PLAYER_HEAD
+      name: "<white>{player}"
+      lore: ["{role}"]
+    member-promote:
+      material: LIME_DYE
+      name: "<green>Promote {player}"
+      lore: ["<gray>Move them one rank up."]
+    member-demote:
+      material: ORANGE_DYE
+      name: "<gold>Demote {player}"
+      lore: ["<gray>Move them one rank down."]
+    member-kick:
+      material: BARRIER
+      name: "<red>Kick {player}"
+      lore: ["<gray>Shift click to kick."]
+    member-transfer:
+      material: GOLDEN_HELMET
+      name: "<gold>Make {player} leader"
+      lore: ["<gray>You become the next rank down.", "<gray>You will be asked to confirm."]
+    upgrade:
+      material: PAPER
+      name: "{upgrade}"
+      lore:
+        - "{description}"
+        - ""
+        - "<gray>Now: <white>{current}"
+        - "<gray>Next: <green>{next}"
+        - "<gray>Cost: <gold>{cost} <dark_gray>(bank: {bank})"
+        - "{requirement}"
+        - ""
+        - "{afford}"
+    upgrade-maxed:
+      material: PAPER
+      name: "{upgrade} <green>(max)"
+      lore: ["{description}", "", "<gray>Now: <white>{current}", "<green>Fully upgraded"]
+    home:
+      material: RED_BED
+      name: "<aqua>{home}"
+      lore: ["<gray>{world} {x}, {y}, {z}", "<gray>Set by {by}", "", "<yellow>Click to teleport", "<red>Shift right click to delete"]
+    homes-empty:
+      material: BARRIER
+      name: "<red>No homes yet"
+      lore: ["<gray>/clan sethome [name]"]
+    relations-allies:
+      material: LIME_BANNER
+      name: "<green>Allies <gray>({amount}/{max})"
+      lore: ["<gray>/clan ally <clan> sends a request."]
+    relations-enemies:
+      material: RED_BANNER
+      name: "<red>Enemies <gray>({amount})"
+      lore: ["<gray>/clan enemy <clan>"]
+    relation-ally:
+      material: LIME_BANNER
+      name: "{tag} <green>{clan}"
+      lore: ["<gray>Level {level}, {online}/{members} online", "", "<yellow>Click for info", "<red>Shift right click to end the alliance"]
+    relation-enemy:
+      material: RED_BANNER
+      name: "{tag} <red>{clan}"
+      lore: ["<gray>Level {level}, {online}/{members} online", "", "<yellow>Click for info", "<gray>Shift right click to make neutral"]
+    top-clan:
+      material: WHITE_BANNER
+      name: "<gold>#{position} {tag} <white>{clan}"
+      lore: ["<gray>Value: <yellow>{value}", "<gray>Level {level}, {members} members, {kills} kills", "", "<yellow>Click for info"]
+    top-metric:
+      material: PAPER
+      name: "<gray>Sort by {metric}"
+      lore: []
+    top-metric-selected:
+      material: MAP
+      name: "<green>Sorted by {metric}"
+      lore: []
+    settings-ff:
+      material: IRON_SWORD
+      name: "<white>Friendly fire: {state}"
+      lore: ["<gray>Can clan mates hurt each other?", "", "<yellow>Click to switch"]
+    settings-ally-ff:
+      material: GOLDEN_SWORD
+      name: "<white>Ally friendly fire: {state}"
+      lore: ["<gray>Allies can hurt each other only when", "<gray>both clans turn this on.", "", "<yellow>Click to switch"]
+    settings-mode:
+      material: OAK_DOOR
+      name: "<white>Join mode: {mode}"
+      lore: ["<gray>Invite: only invited players.", "<gray>Request: players ask, officers accept.", "<gray>Open: anyone can join.", "", "<yellow>Click to switch"]
+    settings-text:
+      material: NAME_TAG
+      name: "<white>Tag, description and MOTD"
+      lore: ["<gray>/clan tag <tag>", "<gray>/clan desc <text>", "<gray>/clan motd <text|clear>"]
+    perm-role:
+      material: NAME_TAG
+      name: "{role}"
+      lore: ["<gray>{amount} permissions {custom}", "", "<yellow>Click to edit"]
+    perm-reset:
+      material: BARRIER
+      name: "<red>Reset to defaults"
+      lore: ["<gray>Every role goes back to the server's defaults.", "<red>Shift click to reset"]
+    perm-on:
+      material: LIME_DYE
+      name: "<green>{permission}"
+      lore: ["<gray>{description}", "", "<green>Allowed <gray>- click to remove"]
+    perm-off:
+      material: GRAY_DYE
+      name: "<red>{permission}"
+      lore: ["<gray>{description}", "", "<red>Not allowed <gray>- click to allow"]
+    browser-clan:
+      material: LIME_BANNER
+      name: "{tag} <white>{clan}"
+      lore: ["<gray>{description}", "", "<gray>Level <yellow>{level}", "<gray>Members: <white>{members}/{max_members} <dark_gray>({online} online)", "<gray>Join mode: {mode}", "", "{action}", "<gray>Right click for info"]
+    browser-empty:
+      material: BARRIER
+      name: "<red>No clans are recruiting"
+      lore: ["<gray>Make your own with", "<gray>/clan create <name> <tag>"]
+    browser-create:
+      material: NETHER_STAR
+      name: "<gold>Start your own clan"
+      lore: ["<gray>/clan create <name> <tag>", "<gray>Cost: <green>{cost}"]
+
+messages:
+  # general
+  no-permission: "{prefix}<red>You don't have permission to do that."
+  players-only: "{prefix}<red>Only players can do that."
+  usage: "{prefix}<red>Usage: <white>{usage}"
+  unknown-subcommand: "{prefix}<red>Unknown command. <gray>Type <white>/clan help</white>."
+  reloaded: "{prefix}<green>RexClans reloaded."
+  not-in-clan: "{prefix}<red>You're not in a clan. <gray>Type <white>/clan</white> to find one."
+  already-in-clan: "{prefix}<red>You're already in a clan."
+  no-clan-permission: "{prefix}<red>Your clan role can't do that <dark_gray>({permission})</dark_gray>."
+  leader-only: "{prefix}<red>Only the clan leader can do that."
+  clan-not-found: "{prefix}<red>No clan called <white>{clan}</white>."
+  player-offline: "{prefix}<red><white>{player}</white> is not online."
+  not-a-member: "{prefix}<red><white>{player}</white> is not in your clan."
+  target-in-clan: "{prefix}<red><white>{player}</white> is already in a clan."
+  rank-too-low: "{prefix}<red>You need a higher rank than <white>{player}</white>."
+  no-economy: "{prefix}<red>There's no economy on this server, so money features are off."
+  not-enough-money: "{prefix}<red>You need <white>{amount}</white>."
+  invalid-amount: "{prefix}<red><white>{input}</white> is not a valid amount."
+  text-too-long: "{prefix}<red>That's too long. The limit is <white>{max}</white> characters."
+  unlimited: "no limit"
+  word-name: "name"
+  word-tag: "tag"
+  word-rows: "rows"
+  rule-too-short: "{prefix}<red>The {what} needs at least <white>{min}</white> characters."
+  rule-too-long: "{prefix}<red>The {what} can have at most <white>{max}</white> characters."
+  rule-invalid-characters: "{prefix}<red>The {what} can only use letters and numbers."
+  rule-no-colors: "{prefix}<red>You can't use colors in the {what}."
+  rule-bad-colors: "{prefix}<red>Only colors, gradients and bold or italic are allowed in the {what}."
+  rule-banned-word: "{prefix}<red>That {what} isn't allowed."
+  name-taken: "{prefix}<red>A clan called <white>{name}</white> already exists."
+  tag-taken: "{prefix}<red>The tag <white>{tag}</white> is taken."
+  rejoin-cooldown: "{prefix}<red>You left a clan recently. You can join or create one in <white>{time}</white>."
+  help:
+    - "<gradient:#ffb347:#ff6a3d><bold>RexClans</bold></gradient> <dark_gray>- <gray>commands"
+    - "<white>/clan <dark_gray>- <gray>clan menu"
+    - "<white>/clan create <name> <tag> <dark_gray>- <gray>start a clan"
+    - "<white>/clan invite <player> <dark_gray>| <white>join <clan> <dark_gray>| <white>leave"
+    - "<white>/clan info [clan] <dark_gray>| <white>list <dark_gray>| <white>top [metric]"
+    - "<white>/clan kick|promote|demote|transfer <player>"
+    - "<white>/clan bank <dark_gray>| <white>deposit <amount> <dark_gray>| <white>withdraw <amount>"
+    - "<white>/clan home [name] <dark_gray>| <white>sethome [name] <dark_gray>| <white>chest"
+    - "<white>/clan ally|unally|enemy|neutral <clan>"
+    - "<white>/clan war declare <clan> [wager] <dark_gray>| <white>accept <dark_gray>| <white>surrender"
+    - "<white>/clan upgrades <dark_gray>| <white>perms <dark_gray>| <white>mode <dark_gray>| <white>ff"
+    - "<white>/clan tag <tag> <dark_gray>| <white>desc <text> <dark_gray>| <white>motd <text>"
+    - "<white>/cc [message] <dark_gray>- <gray>clan chat <dark_gray>| <white>/ac [message] <dark_gray>- <gray>ally chat"
+    - "<gray>Tip: start a message with <white>@</white> for clan chat or <white>@@</white> for ally chat."
+
+  # confirmations
+  confirm-disband: "{prefix}<red>This deletes {tag} <white>{clan}</white> for everyone. <click:run_command:'/clan disband confirm'><hover:show_text:'<red>Disband'><dark_red><bold>[CONFIRM]</bold></dark_red></hover></click> <gray>({seconds}s)"
+  confirm-leave: "{prefix}<yellow>Leave {tag} <white>{clan}</white>? <click:run_command:'/clan leave confirm'><hover:show_text:'<red>Leave'><red><bold>[CONFIRM]</bold></red></hover></click> <gray>({seconds}s)"
+  confirm-transfer: "{prefix}<yellow>Make <white>{player}</white> the leader? <click:run_command:'/clan transfer {player} confirm'><hover:show_text:'<gold>Transfer'><gold><bold>[CONFIRM]</bold></gold></hover></click> <gray>({seconds}s)"
+
+  # create and disband
+  created: "{prefix}<green>You founded {tag} <white>{clan}</white>! <gray>Type <white>/clan</white> to manage it."
+  created-broadcast: "{prefix}<white>{player}</white> founded the clan {tag} <white>{clan}</white>."
+  disbanded: "{prefix}<red>You disbanded <white>{clan}</white>."
+  disbanded-broadcast: "{prefix}The clan {tag} <white>{clan}</white> was disbanded."
+  disbanded-member: "{prefix}<red>Your clan <white>{clan}</white> was disbanded."
+  chest-busy: "{prefix}<red>Someone is using the clan chest. Try again when it's closed."
+
+  # invites and requests
+  invite-self: "{prefix}<red>You can't invite yourself."
+  clan-full: "{prefix}<red>The clan is full <dark_gray>({max} members)</dark_gray>. Buy more slots in <white>/clan upgrades</white>."
+  invite-sent: "{prefix}<green>Invited <white>{player}</white>."
+  invite-received: "{prefix}<white>{player}</white> invited you to {tag} <white>{clan}</white>. <click:run_command:'/clan join {clan}'><hover:show_text:'<green>Join {clan}'><green><bold>[JOIN]</bold></green></hover></click> <click:run_command:'/clan deny {clan}'><hover:show_text:'<red>Decline'><red><bold>[DECLINE]</bold></red></hover></click> <gray>({seconds}s)"
+  invite-reminder: "{prefix}You have an invite from <white>{clan}</white>. <click:run_command:'/clan join {clan}'><green><bold>[JOIN]</bold></green></click>"
+  invite-cancelled: "{prefix}Cancelled the invite for <white>{player}</white>."
+  no-invite-for: "{prefix}<red><white>{player}</white> has no invite."
+  no-invite: "{prefix}<red>You have no invite from <white>{clan}</white>."
+  invite-denied: "{prefix}You declined the invite from <white>{clan}</white>."
+  invite-denied-other: "{prefix}<white>{player}</white> declined your invite."
+  invite-only: "{prefix}<red><white>{clan}</white> is invite only."
+  request-sent: "{prefix}<green>You asked to join {tag} <white>{clan}</white>. Their officers have been told."
+  request-already: "{prefix}<red>You already asked to join <white>{clan}</white>."
+  request-received: "{prefix}<white>{player}</white> wants to join. <click:run_command:'/clan requests accept {player}'><green><bold>[ACCEPT]</bold></green></click> <click:run_command:'/clan requests deny {player}'><red><bold>[DENY]</bold></red></click>"
+  requests-reminder: "{prefix}<white>{amount}</white> player(s) want to join. <click:run_command:'/clan requests'><yellow>[SEE]</yellow></click>"
+  requests-none: "{prefix}Nobody is asking to join right now."
+  requests-header: "{prefix}Join requests <dark_gray>({amount})</dark_gray>:"
+  requests-line: " <white>{player}</white> <click:run_command:'/clan requests accept {player}'><green>[ACCEPT]</green></click> <click:run_command:'/clan requests deny {player}'><red>[DENY]</red></click>"
+  no-request: "{prefix}<red><white>{player}</white> hasn't asked to join."
+  request-denied: "{prefix}Denied <white>{player}</white>'s request."
+  request-denied-other: "{prefix}<red><white>{clan}</white> denied your request."
+  member-joined: "{prefix}<green><white>{player}</white> joined {tag} <white>{clan}</white>!"
+
+  # leaving and ranks
+  leader-leave: "{prefix}<red>Make someone else the leader first with <white>/clan transfer <player></white>, or disband the clan."
+  leader-leave-alone: "{prefix}<red>You're the last member. Use <white>/clan disband</white> instead."
+  left: "{prefix}You left <white>{clan}</white>."
+  member-left: "{prefix}<white>{player}</white> left the clan."
+  kick-self: "{prefix}<red>You can't kick yourself."
+  member-kicked: "{prefix}<white>{player}</white> was kicked by <white>{by}</white>."
+  kicked: "{prefix}<red>You were kicked from <white>{clan}</white> by <white>{by}</white>."
+  promoted: "{prefix}<green><white>{player}</white> is now {role}<green>.</green>"
+  demoted: "{prefix}<gold><white>{player}</white> is now {role}<gold>.</gold>"
+  promote-max: "{prefix}<red><white>{player}</white> already has the highest rank below leader."
+  demote-min: "{prefix}<red><white>{player}</white> already has the lowest rank."
+  promote-above-self: "{prefix}<red>You can't promote someone to your own rank."
+  transfer-self: "{prefix}<red>You're already the leader."
+  transferred: "{prefix}<gold><white>{player}</white> is the new clan leader, taking over from <white>{old}</white>."
+  role-not-found: "{prefix}<red>No role called <white>{role}</white>."
+
+  # settings
+  renamed: "{prefix}<green>The clan is now called <white>{clan}</white>."
+  tag-changed: "{prefix}<green><white>{player}</white> changed the tag to {tag}<green>.</green>"
+  description-set: "{prefix}<green>Description set: <white>{description}"
+  motd: "<gold>[Clan MOTD]</gold> <white>{motd}"
+  motd-set: "{prefix}<white>{player}</white> set the MOTD: <white>{motd}"
+  motd-cleared: "{prefix}The MOTD was cleared."
+  mode-usage: "{prefix}<red>Use <white>/clan mode invite</white>, <white>request</white> or <white>open</white>."
+  mode-set: "{prefix}<white>{player}</white> set the join mode to {mode}<gray>.</gray>"
+  mode-invite: "<red>invite only"
+  mode-request: "<yellow>request to join"
+  mode-open: "<green>open"
+  ff-locked: "{prefix}<red>Friendly fire can't be changed on this server."
+  ff-on: "{prefix}<red><white>{player}</white> turned friendly fire on. Clan mates can hurt each other."
+  ff-off: "{prefix}<green><white>{player}</white> turned friendly fire off."
+  ally-ff-on: "{prefix}<red><white>{player}</white> turned ally friendly fire on."
+  ally-ff-off: "{prefix}<green><white>{player}</white> turned ally friendly fire off."
+  permission-granted: "{prefix}<green>{role} <green>can now use <white>{permission}</white>."
+  permission-removed: "{prefix}<red>{role} <red>can no longer use <white>{permission}</white>."
+  permissions-reset: "{prefix}Every role uses the default permissions again."
+
+  # bank
+  bank-balance: "{prefix}{tag} bank: <green>{balance}</green> <dark_gray>(limit {limit})</dark_gray>"
+  deposit-min: "{prefix}<red>The smallest deposit is <white>{amount}</white>."
+  bank-full: "{prefix}<red>The bank can hold <white>{limit}</white>. There's room for <white>{room}</white>. Upgrade it in <white>/clan upgrades</white>."
+  deposited: "{prefix}<white>{player}</white> put <green>{amount}</green> in the bank. <dark_gray>(now {balance})"
+  withdrew: "{prefix}<white>{player}</white> took <gold>{amount}</gold> from the bank. <dark_gray>(now {balance})"
+  bank-not-enough: "{prefix}<red>The bank only has <white>{balance}</white>."
+  bank-log-empty: "{prefix}No bank history yet."
+  bank-log-header: "{prefix}Last bank changes:"
+  bank-log-in: " <dark_gray>{time}</dark_gray> <green>+{amount}</green> <gray>{type} by {player} <dark_gray>({balance})"
+  bank-log-out: " <dark_gray>{time}</dark_gray> <red>-{amount}</red> <gray>{type} by {player} <dark_gray>({balance})"
+  bank-type-deposit: "deposit"
+  bank-type-withdraw: "withdraw"
+  bank-type-upgrade: "upgrade"
+  bank-type-war-wager: "war wager"
+  bank-type-war-refund: "wager returned"
+  bank-type-war-prize: "war prize"
+  bank-type-admin: "admin change"
+
+  # homes and chest
+  home-bad-name: "{prefix}<red>Home names use letters, numbers, _ and - (16 at most)."
+  home-world-disabled: "{prefix}<red>Clan homes can't be set in this world."
+  home-limit: "{prefix}<red>Your clan has all <white>{max}</white> homes set. Delete one or buy more in <white>/clan upgrades</white>."
+  home-limit-one: "{prefix}<red>Your clan can have one home. Use <white>/clan sethome {home}</white> to move it."
+  home-set: "{prefix}<green><white>{player}</white> set the clan home <white>{home}</white>."
+  home-deleted: "{prefix}Deleted the home <white>{home}</white>."
+  home-not-found: "{prefix}<red>No home called <white>{home}</white>."
+  home-none: "{prefix}<red>Your clan has no home yet. <gray>/clan sethome"
+  home-world-missing: "{prefix}<red>The world of <white>{home}</white> is not loaded."
+  home-cooldown: "{prefix}<red>Wait <white>{time}s</white> before teleporting again."
+  home-warmup: "{prefix}Teleporting to <white>{home}</white> in <white>{seconds}s</white>. Don't move."
+  home-cancelled-move: "{prefix}<red>Teleport cancelled because you moved."
+  home-cancelled-damage: "{prefix}<red>Teleport cancelled because you took damage."
+  home-teleported: "{prefix}<green>Welcome to <white>{home}</white>."
+  homes-header: "{prefix}Clan homes <dark_gray>({amount}/{max})</dark_gray>:"
+  homes-line: " <click:run_command:'/clan home {home}'><hover:show_text:'<green>Teleport'><aqua>{home}</aqua></hover></click> <dark_gray>{world} {x}, {y}, {z}"
+  chest-disabled: "{prefix}<red>The clan chest is turned off."
+  chest-in-use: "{prefix}<red><white>{player}</white> is using the clan chest right now."
+
+  # relations
+  relation-self: "{prefix}<red>That's your own clan."
+  already-allies: "{prefix}<red>You're already allied with <white>{clan}</white>."
+  already-enemies: "{prefix}<red><white>{clan}</white> is already an enemy."
+  already-neutral: "{prefix}<red>You're already neutral with <white>{clan}</white>."
+  ally-at-war: "{prefix}<red>You're at war with <white>{clan}</white>."
+  ally-limit: "{prefix}<red>Your clan can have <white>{max}</white> allies. Buy more slots in <white>/clan upgrades</white>."
+  ally-limit-other: "{prefix}<red><white>{clan}</white> has no free ally slot."
+  ally-request-sent: "{prefix}<green>Asked <white>{clan}</white> to be allies."
+  ally-request-already: "{prefix}<red>You already asked <white>{clan}</white>."
+  ally-request-received: "{prefix}{tag} <white>{clan}</white> wants to be allies. <click:run_command:'/clan ally {clan}'><green><bold>[ACCEPT]</bold></green></click> <gray>({seconds}s)"
+  allied: "{prefix}<green>You're now allied with {other_tag} <white>{clan}</white>!"
+  not-allies: "{prefix}<red>You're not allied with <white>{clan}</white>."
+  unallied: "{prefix}<yellow>The alliance with <white>{clan}</white> is over."
+  enemy-set: "{prefix}<red><white>{clan}</white> is now an enemy."
+  enemy-declared: "{prefix}<red>{tag} <white>{clan}</white> declared you an enemy!"
+  neutral-set: "{prefix}You're now neutral with <white>{clan}</white>."
+
+  # upgrades and levels
+  upgrade-unknown: "{prefix}<red>Unknown upgrade. Use one of: <white>{types}"
+  upgrade-max: "{prefix}<red>{upgrade} <red>is fully upgraded."
+  upgrade-level: "{prefix}<red>{upgrade} <red>needs clan level <white>{level}</white>."
+  upgrade-money: "{prefix}<red>{upgrade} <red>costs <white>{cost}</white> and the bank has <white>{balance}</white>."
+  upgraded: "{prefix}<green><white>{player}</white> upgraded {upgrade}<green> to <white>{value}</white>!"
+  level-up: "{prefix}<gold><bold>LEVEL UP!</bold></gold> <white>{clan}</white> is now level <yellow>{level}</yellow>."
+  level-up-broadcast: "{prefix}{tag} <white>{clan}</white> reached clan level <yellow>{level}</yellow>!"
+
+  # info, list and top
+  info:
+    - "<dark_gray><strikethrough>                                        </strikethrough>"
+    - " {tag} <white><bold>{clan}</bold></white> <dark_gray>- <gray>{description}"
+    - " <gray>Leader: <gold>{leader}</gold> <dark_gray>| <gray>Created: <white>{created}"
+    - " <gray>Level: <yellow>{level}</yellow><gray>/{max_level} <dark_gray>| <gray>XP: <white>{xp}</white> <dark_gray>(next in {xp_next})"
+    - " <gray>Rank: <gold>#{rank}</gold> <dark_gray>| <gray>Join: {mode}"
+    - " <gray>Bank: <green>{bank}"
+    - " <gray>Kills: <white>{kills}</white> <dark_gray>| <gray>Deaths: <white>{deaths}</white> <dark_gray>| <gray>KDR: <white>{kdr}"
+    - " <gray>Wars: <green>{war_wins}W</green> <red>{war_losses}L</red> <gray>{war_draws}D <dark_gray>| <gray>{war}"
+    - " <gray>Allies: {allies}"
+    - " <gray>Enemies: {enemies}"
+    - " <gray>Members <dark_gray>({online}/{members}, max {max_members})<gray>: {members_list}"
+    - "<dark_gray><strikethrough>                                        </strikethrough>"
+  info-member-separator: "<gray>, "
+  info-online-color: "<green>"
+  info-offline-color: "<dark_gray>"
+  info-no-war: "<gray>no war"
+  info-no-war-plain: "none"
+  info-war: "<red>at war with {enemy} ({score})"
+  list-empty: "{prefix}There are no clans yet. <gray>/clan create <name> <tag>"
+  list-header: "{prefix}Clans <dark_gray>({amount})</dark_gray> <gray>page {page}/{pages}"
+  list-line: " <gray>#{position}</gray> <click:run_command:'/clan info {clan}'><hover:show_text:'<gray>Click for info'>{tag} <white>{clan}</white></hover></click> <dark_gray>- <gray>level {level}, {online}/{members} online, {mode}"
+  list-next: " <click:run_command:'/clan list {page}'><yellow>[Next page]</yellow></click>"
+  top-usage: "{prefix}<red>Use <white>/clan top</white> with score, level, kills, kdr, bank, members or wars."
+  top-header: "{prefix}Top clans by {metric}<gray>:"
+  top-line: " <gold>#{position}</gold> {tag} <white>{clan}</white> <dark_gray>- <yellow>{value}"
+  top-empty-slot: "-"
+  metric-score: "<gold>score"
+  metric-level: "<yellow>level"
+  metric-kills: "<red>kills"
+  metric-kdr: "<red>KDR"
+  metric-bank: "<green>bank"
+  metric-members: "<aqua>members"
+  metric-wars: "<dark_red>war wins"
+
+  # chat
+  chat-mode-public: "{prefix}Your messages go to <white>public chat</white>."
+  chat-mode-clan: "{prefix}Your messages go to <aqua>clan chat</aqua>. <gray>/cc to switch back"
+  chat-mode-ally: "{prefix}Your messages go to <green>ally chat</green>. <gray>/ac to switch back"
+  spy-on: "{prefix}<green>Clan chat spy on."
+  spy-off: "{prefix}Clan chat spy off."
+
+  # wars
+  war-disabled: "{prefix}<red>Clan wars are turned off."
+  war-self: "{prefix}<red>You can't fight your own clan."
+  war-already: "{prefix}<red>Your clan is already in a war."
+  war-target-busy: "{prefix}<red><white>{clan}</white> is already in a war."
+  war-ally: "{prefix}<red>You're allied with <white>{clan}</white>. End the alliance first."
+  war-cooldown: "{prefix}<red>You fought this clan recently. Try again in <white>{time}</white>."
+  war-min-online: "{prefix}<red>Both clans need at least <white>{amount}</white> members online."
+  war-wager-max: "{prefix}<red>The highest wager is <white>{amount}</white>."
+  war-wager-bank: "{prefix}<red>Your clan bank doesn't have <white>{amount}</white>."
+  war-wager-other-bank: "{prefix}<red><white>{clan}</white> can't pay the wager anymore."
+  war-mode-kills: "first to {target} kills, {time} minutes at most"
+  war-mode-timed: "most kills in {time} minutes"
+  war-declared: "{prefix}<yellow>War declared on <white>{clan}</white> <dark_gray>(wager {wager})</dark_gray>. Waiting for them to accept."
+  war-request: "{prefix}<red><bold>WAR!</bold></red> {tag} <white>{clan}</white> challenges you: {mode}, wager <gold>{wager}</gold>. <click:run_command:'/clan war accept {clan}'><hover:show_text:'<red>Accept the war'><red><bold>[ACCEPT]</bold></red></hover></click> <click:run_command:'/clan war deny {clan}'><gray>[DENY]</gray></click> <gray>({seconds}s)"
+  war-no-request: "{prefix}<red><white>{clan}</white> hasn't challenged you."
+  war-denied: "{prefix}You turned down the war with <white>{clan}</white>."
+  war-denied-other: "{prefix}<white>{clan}</white> turned down your war."
+  war-started-broadcast: "{prefix}<red><bold>WAR!</bold></red> {tag} <white>{clan}</white> <gray>vs</gray> {enemy_tag} <white>{enemy}</white>. Wager <gold>{wager}</gold>. Fighting starts in <white>{seconds}s</white>."
+  war-fight: "{prefix}<red><bold>FIGHT!</bold></red> <gray>Kills against <white>{enemy}</white> now count."
+  war-kill: "{prefix}<green>+1</green> <white>{player}</white> killed <white>{victim}</white> <dark_gray>({score})"
+  war-death: "{prefix}<red>-</red> <white>{victim}</white> was killed by <white>{player}</white> <dark_gray>({score})"
+  war-won-broadcast: "{prefix}<gold><bold>VICTORY!</bold></gold> {tag} <white>{winner}</white> beat <white>{loser}</white> <dark_gray>({score})</dark_gray> and won <gold>{prize}</gold>."
+  war-surrender-broadcast: "{prefix}<white>{loser}</white> surrendered. {tag} <white>{winner}</white> wins <gold>{prize}</gold>."
+  war-forfeit-broadcast: "{prefix}<white>{loser}</white> disbanded during the war. {tag} <white>{winner}</white> wins <gold>{prize}</gold>."
+  war-draw-broadcast: "{prefix}The war between <white>{clan}</white> and <white>{enemy}</white> ended in a draw <dark_gray>({score})</dark_gray>. Wagers were returned."
+  war-cancelled: "{prefix}The war between <white>{clan}</white> and <white>{enemy}</white> was cancelled. Wagers were returned."
+  war-none: "{prefix}Your clan is not at war."
+  war-pending: "{prefix}<white>{clan}</white> challenged you. <click:run_command:'/clan war accept {clan}'><red>[ACCEPT]</red></click> <click:run_command:'/clan war deny {clan}'><gray>[DENY]</gray></click>"
+  war-status: "{prefix}War with <white>{enemy}</white>: <red>{score}</red> - <red>{enemy_score}</red> <dark_gray>(target {target})</dark_gray>, <white>{time}</white> left, wager <gold>{wager}</gold>."
+  war-status-preparing: "{prefix}War with <white>{enemy}</white> starts in <white>{time}</white>. Wager <gold>{wager}</gold>."
+  war-reminder: "{prefix}<red>Your clan is at war with <white>{enemy}</white>! <dark_gray>({score})"
+
+  # menus
+  menu-online: "<green>(online)"
+  menu-offline: "<dark_gray>(offline)"
+  menu-click-manage: "<yellow>Click to manage"
+  menu-click-join: "<green>Click to join"
+  menu-click-request: "<yellow>Click to ask to join"
+  menu-on: "<green>on"
+  menu-off: "<red>off"
+  menu-custom: "<yellow>(custom)"
+  menu-default: "<dark_gray>(default)"
+  menu-requirement-ok: "<green>Needs level {level}"
+  menu-requirement-missing: "<red>Needs level {level}"
+  menu-can-afford: "<yellow>Click to buy"
+  menu-cannot-afford: "<red>Not enough money in the bank"
+
+  # admin
+  admin-help:
+    - "<gradient:#ffb347:#ff6a3d><bold>RexClans admin</bold></gradient>"
+    - "<white>/clanadmin reload <dark_gray>| <white>save <dark_gray>| <white>spy"
+    - "<white>/clanadmin info|disband|chest <clan>"
+    - "<white>/clanadmin setleader|rename|settag <clan> <value>"
+    - "<white>/clanadmin kick <player> <dark_gray>| <white>join <player> <clan>"
+    - "<white>/clanadmin bank <give|take|set> <clan> <amount>"
+    - "<white>/clanadmin xp <give|take|set> <clan> <amount>"
+    - "<white>/clanadmin xp giveplayer <player> <amount> <dark_gray>- <gray>for reward commands"
+    - "<white>/clanadmin level set <clan> <level> <dark_gray>| <white>upgrade <clan> <type> <tier>"
+    - "<white>/clanadmin war cancel <clan>"
+  admin-saved: "{prefix}<green>Saving every changed clan."
+  admin-disbanded: "{prefix}<green>Disbanded <white>{clan}</white>. Its bank and chest are in the recovered folder."
+  admin-leader-set: "{prefix}<green><white>{player}</white> now leads <white>{clan}</white>."
+  admin-renamed: "{prefix}<green>Renamed to <white>{clan}</white>."
+  admin-tag-set: "{prefix}<green><white>{clan}</white> now has the tag {tag}<green>.</green>"
+  admin-bad-value: "{prefix}<red><white>{value}</white> is not valid here."
+  admin-player-no-clan: "{prefix}<red><white>{player}</white> is not in a clan."
+  admin-kick-leader: "{prefix}<red>That's the leader. Set a new leader first with <white>/clanadmin setleader</white>."
+  admin-kicked: "{prefix}<green>Removed <white>{player}</white> from <white>{clan}</white>."
+  admin-joined: "{prefix}<green>Added <white>{player}</white> to <white>{clan}</white>."
+  admin-bank: "{prefix}<green><white>{clan}</white> bank is now <white>{balance}</white>."
+  admin-xp: "{prefix}<green><white>{clan}</white> has <white>{xp}</white> XP."
+  admin-level-set: "{prefix}<green><white>{clan}</white> is now level <white>{level}</white>."
+  admin-upgrade-set: "{prefix}<green><white>{clan}</white> {upgrade} is now tier <white>{tier}</white>."
+  admin-war-cancelled: "{prefix}<green>Cancelled the war of <white>{clan}</white>. Wagers were returned."
