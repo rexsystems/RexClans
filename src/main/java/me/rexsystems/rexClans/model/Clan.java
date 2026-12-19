@@ -271,9 +271,12 @@ public final class Clan {
     }
 
     public Map<UpgradeType, Integer> upgrades() {
+        // new EnumMap<>(Map) refuses an empty map that is not an EnumMap, so copy by hand
+        Map<UpgradeType, Integer> copy = new EnumMap<>(UpgradeType.class);
         synchronized (upgrades) {
-            return new EnumMap<>(upgrades.isEmpty() ? Map.of() : upgrades);
+            copy.putAll(upgrades);
         }
+        return copy;
     }
 
     // ---- bank ----

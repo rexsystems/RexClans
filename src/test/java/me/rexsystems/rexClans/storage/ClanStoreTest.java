@@ -88,6 +88,23 @@ class ClanStoreTest {
     }
 
     @Test
+    void brandNewClanSaves() {
+        UUID owner = UUID.randomUUID();
+        Clan clan = new Clan(UUID.randomUUID(), "Fresh", "FR", owner, 1L);
+        clan.addMember(new ClanMember(owner, "Leader", "leader", 1L));
+        assertTrue(clan.upgrades().isEmpty());
+        Clan copy = ClanCodec.decode(ClanCodec.encode(clan));
+        assertEquals("Fresh", copy.name());
+        assertEquals(0, copy.upgrade(UpgradeType.MEMBERS));
+        assertTrue(copy.roleOverrides().isEmpty());
+        assertTrue(copy.homes().isEmpty());
+        assertTrue(copy.chest().isEmpty());
+        assertTrue(copy.bankLog().isEmpty());
+        copy.roleOverride("member", EnumSet.noneOf(ClanPermission.class));
+        assertTrue(ClanCodec.decode(ClanCodec.encode(copy)).roleOverride("member").isEmpty());
+    }
+
+    @Test
     void missingFieldsUseDefaults() {
         String json = "{\"id\":\"" + UUID.randomUUID() + "\",\"owner\":\"" + UUID.randomUUID()
                 + "\",\"name\":\"Old\",\"unknownThing\":5}";
