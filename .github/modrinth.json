@@ -1,0 +1,15 @@
+{
+  "title": "RexClans",
+  "slug": "rexclans",
+  "summary": "Clans for Paper, Purpur and Folia. Ranks, a shared bank, clan levels from PvP and playtime, upgrades, allies and enemies, and wagered clan wars. Lighter than Factions: no land claims.",
+  "categories": [
+    "social",
+    "game-mechanics"
+  ],
+  "loaders": [
+    "paper",
+    "purpur",
+    "folia"
+  ],
+  "min_game_version": "1.21"
+}
