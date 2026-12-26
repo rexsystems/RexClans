@@ -1,0 +1,27 @@
+{
+  "name": "RexClans",
+  "repo": "rexsystems/RexClans",
+  "description": "Clans with roles, bank, levels, upgrades, allies, wars, chat, homes and a shared chest",
+  "category": "gameplay",
+  "keywords": [
+    "clans",
+    "factions",
+    "teams",
+    "wars",
+    "guilds"
+  ],
+  "tags": [
+    "SUPPORTS_FOLIA"
+  ],
+  "files": [
+    {
+      "glob": "target/*.jar",
+      "platforms": [
+        "PAPER"
+      ]
+    }
+  ],
+  "min_versions": {
+    "PAPER": "1.21"
+  }
+}
